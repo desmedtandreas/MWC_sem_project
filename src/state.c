@@ -26,6 +26,7 @@ State initialState(int n) {
     s.cX = 0;
     s.cY = 0;
     s.weight = 0;
+    s.instanceSize = n;
     return s;
 }
 
@@ -39,6 +40,7 @@ State initialBestState(int n) {
     s.cX = 0;
     s.cY = 0;
     s.weight = INT_MAX; // set to maximum value
+    s.instanceSize = n;
     return s;
 }
 

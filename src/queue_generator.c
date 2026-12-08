@@ -16,7 +16,7 @@ StateArray bfs_initialstates(int n, int a, int **graph, int numThreads) {
     while(front < rear) {
         int levelSize = rear - front;
 
-        if (levelSize >= numThreads) {
+        if (levelSize >= numThreads || queue[front].depth == n || rear + 2 * levelSize > MAX_QUEUE_SIZE) {
             State* initialStates = (State*)malloc(levelSize * sizeof(State));
             for (int i = 0; i < levelSize; i++) {
                 State state = queue[front + i];
@@ -29,9 +29,6 @@ StateArray bfs_initialstates(int n, int a, int **graph, int numThreads) {
 
         for (int i = 0; i < levelSize; i++) {
             State current = queue[front++];
-            if (current.depth == n) {
-                continue;
-            }
             if (current.cX + 1 <= n - a) {
                 current.partition[current.depth] = 0;
                 int newWeightX = current.weight + getWeightChange(current.partition, current.depth, graph);
