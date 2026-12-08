@@ -9,7 +9,7 @@ OBJ := $(SRC:$(SRC_DIR)/%.c=$(BUILD_DIR)/%.o)
 
 OPENMP := -fopenmp
 CPPFLAGS := -Iinclude -MMD -MP
-CFLAGS   := -Wall $(OPENMP)
+CFLAGS   := -Wall -O3 $(OPENMP)
 LDLIBS   := $(OPENMP)
 
 .PHONY: all clean
