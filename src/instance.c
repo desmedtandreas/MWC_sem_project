@@ -12,7 +12,10 @@ int loadInstanceSize(const char* filename) {
     }
 
     int n;
-    fscanf(file, "%d", &n);
+    if (fscanf(file, "%d", &n) != 1 || n <= 0) {
+        fprintf(stderr, "Error: Could not read instance size from %s\n", filename);
+        exit(1);
+    }
     fclose(file);
     return n;
 }
@@ -30,5 +33,9 @@ Instance* createInstance(const char* filename, int a) {
     instance->n = n;
     instance->a = a;
     instance->graph = readGraphFromFile(filename, n);
+    if (!instance->graph) {
+        fprintf(stderr, "Error: Could not read graph from %s\n", filename);
+        exit(1);
+    }
     return instance;
 }

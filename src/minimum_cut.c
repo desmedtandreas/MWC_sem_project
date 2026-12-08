@@ -45,15 +45,23 @@ int computeLowerBound(int idx, int n, int *partition, int **graph) {
     return lowerBound;
 }
 
+static int getBestSolution(const int *bestSolution) {
+    int value;
+    #pragma omp atomic read
+    value = *bestSolution;
+    return value;
+}
+
 // Reccursive function to find the minimum cut using a branch and bound DFS approach.
 void bb_dfs(int n, int a, int **graph, State state, int* bestSolution) {
     // If all vertices have been assigned, update the best solution if needed.
 
     if (state.depth == n) {
-        if (state.weight < *bestSolution) {
+        if (state.weight < getBestSolution(bestSolution)) {
             #pragma omp critical
             {
                 if (state.weight < *bestSolution) {
+                    #pragma omp atomic write
                     *bestSolution = state.weight;
                 }
             }
@@ -67,9 +75,9 @@ void bb_dfs(int n, int a, int **graph, State state, int* bestSolution) {
     State newStateX = newState(n, state.partition, state.depth + 1, state.cX + 1, state.cY, newWeightX);
     
     if (newStateX.cX <= n - a) { // Ensure there is still room in subset X
-        if (newWeightX < *bestSolution) { // Prune if current weight is worse than best weight
+        if (newWeightX < getBestSolution(bestSolution)) { // Prune if current weight is worse than best weight
             int lowerBound = newWeightX + computeLowerBound(newStateX.depth, n, newStateX.partition, graph);
-            if (lowerBound < *bestSolution) { // Prune if lower bound is worse than best weight
+            if (lowerBound < getBestSolution(bestSolution)) { // Prune if lower bound is worse than best weight
                 if (state.depth < PARALLEL_THRESHOLD) {
                     #pragma omp task shared(bestSolution) firstprivate(newStateX)
                     {
@@ -89,9 +97,9 @@ void bb_dfs(int n, int a, int **graph, State state, int* bestSolution) {
     State newStateY = newState(n, state.partition, state.depth + 1, state.cX, state.cY + 1, newWeightY);
 
     if (newStateY.cY <= a) { // Ensure there is still room in subset Y
-        if (newWeightY < *bestSolution) { // Prune if current weight is worse than best weight
+        if (newWeightY < getBestSolution(bestSolution)) { // Prune if current weight is worse than best weight
             int lowerBound = newWeightY + computeLowerBound(newStateY.depth, n, newStateY.partition, graph);
-            if (lowerBound < *bestSolution) { // Prune if lower bound is worse than best weight
+            if (lowerBound < getBestSolution(bestSolution)) { // Prune if lower bound is worse than best weight
                 if (state.depth < PARALLEL_THRESHOLD) {
                     #pragma omp task shared(bestSolution) firstprivate(newStateY)
                     {
