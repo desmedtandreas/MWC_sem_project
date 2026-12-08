@@ -34,7 +34,6 @@ State initialState(int n) {
 // Create the initial best state
 State initialBestState(int n) {
     State s;
-    s.partition = (int*)malloc(n * sizeof(int));
     s.partition = NULL; // no partition defined yet
     s.depth = 0;
     s.cX = 0;

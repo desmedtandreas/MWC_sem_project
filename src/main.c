@@ -32,7 +32,17 @@ int main(int argc, char* argv[]) {
     };
 
     // Looping through the entries in the dataset
+    int instanceCount = sizeof(data) / sizeof(data[0]);
+    if (argc < 2) {
+        fprintf(stderr, "Usage: %s <instance 1-%d>\n", argv[0], instanceCount);
+        return 1;
+    }
+
     int instanceNumber = atoi(argv[1]) - 1;
+    if (instanceNumber < 0 || instanceNumber >= instanceCount) {
+        fprintf(stderr, "Instance must be between 1 and %d\n", instanceCount);
+        return 1;
+    }
 
     printf("Sequential | Instance %d | a = %d\n", instanceNumber + 1, data[instanceNumber].a);
     Instance* instance = createInstance(data[instanceNumber].filename, data[instanceNumber].a);
@@ -44,6 +54,7 @@ int main(int argc, char* argv[]) {
     printSolution(solution, instance->n);
 
     // Free the instance
+    free(solution.partition);
     freeInstance(instance);
 
     return 0;
