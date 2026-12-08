@@ -32,9 +32,19 @@ int main(int argc, char* argv[]) {
     };
 
     // Looping through the entries in the dataset
+    int instanceCount = sizeof(data) / sizeof(data[0]);
+    if (argc < 3) {
+        fprintf(stderr, "Usage: %s <instance 1-%d> <threads>\n", argv[0], instanceCount);
+        return 1;
+    }
+
     int instanceNumber = atoi(argv[1]) - 1;
     int numThreads = atoi(argv[2]);
-    int enoughStates = numThreads;
+    if (instanceNumber < 0 || instanceNumber >= instanceCount || numThreads < 1) {
+        fprintf(stderr, "Instance must be between 1 and %d, threads at least 1\n", instanceCount);
+        return 1;
+    }
+    int enoughStates = numThreads * 32;
 
     printf("Data Parallel | Instance %d | a = %d\n", instanceNumber + 1, data[instanceNumber].a);
     printf("Threads: %d\n", numThreads);
@@ -49,6 +59,7 @@ int main(int argc, char* argv[]) {
     printSolution(solution, instance->n);
 
     // Free the instance
+    free(solution.partition);
     freeInstance(instance);
 
     return 0;

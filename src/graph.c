@@ -17,12 +17,18 @@ int** createGraph(int n) { // double pointer for 2D array
 int** readGraph(FILE* file, int n) {
     int** matrix = createGraph(n); // Allocate memory for the graph
 
-    fscanf(file, "%*d"); // Skip the first number (number of vertices)
+    if (fscanf(file, "%*d") == EOF) { // Skip the first number (number of vertices)
+        freeGraph(matrix, n);
+        return NULL;
+    }
 
     // Read adjacency matrix
     for (int i = 0; i < n; i++) {
         for (int j = 0; j < n; j++) {
-            fscanf(file, "%d", &matrix[i][j]);
+            if (fscanf(file, "%d", &matrix[i][j]) != 1) {
+                freeGraph(matrix, n);
+                return NULL;
+            }
         }
     }
     return matrix;

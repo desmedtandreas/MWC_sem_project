@@ -41,16 +41,28 @@ int computeLowerBound(int idx, int n, const int *partition, int **graph) {
     return lowerBound;
 }
 
-void bb_dfs(int n, int a, int **graph, State *state, State **bestState, int *recCalls) {
-    #pragma omp atomic
+static int getBestWeight(const State *bestState) {
+    int weight;
+    #pragma omp atomic read
+    weight = bestState->weight;
+    return weight;
+}
+
+void bb_dfs(int n, int a, int **graph, State *state, State *bestState, unsigned long long *recCalls) {
     (*recCalls)++;
 
     if (state->depth == n) {
-        #pragma omp critical
-        {
-            if (state->weight < (*bestState)->weight) {
-                freeState(*bestState);
-                *bestState = copyState(n, state);
+        if (state->weight < getBestWeight(bestState)) {
+            #pragma omp critical
+            {
+                if (state->weight < bestState->weight) {
+                    memcpy(bestState->partition, state->partition, n * sizeof(int));
+                    bestState->depth = state->depth;
+                    bestState->cX = state->cX;
+                    bestState->cY = state->cY;
+                    #pragma omp atomic write
+                    bestState->weight = state->weight;
+                }
             }
         }
         return;
@@ -58,28 +70,41 @@ void bb_dfs(int n, int a, int **graph, State *state, State **bestState, int *rec
 
     int idx = state->depth;
     int saved = state->partition[idx];
+    int weight = state->weight;
+    int cX = state->cX;
+    int cY = state->cY;
 
-    if (state->cX + 1 <= n - a) {
+    if (cX + 1 <= n - a) {
         state->partition[idx] = 0;
-        int newWeightX = state->weight + getWeightChange(state->partition, idx, graph);
-        if (newWeightX < (*bestState)->weight) {
-            State *newStateX = newState(n, state->partition, idx + 1, state->cX + 1, state->cY, newWeightX);
-            int lowerBound = newWeightX + computeLowerBound(newStateX->depth, n, newStateX->partition, graph);
-            if (lowerBound < (*bestState)->weight)
-                bb_dfs(n, a, graph, newStateX, bestState, recCalls);
-            freeState(newStateX);
+        int newWeightX = weight + getWeightChange(state->partition, idx, graph);
+        if (newWeightX < getBestWeight(bestState)) {
+            int lowerBound = newWeightX + computeLowerBound(idx + 1, n, state->partition, graph);
+            if (lowerBound < getBestWeight(bestState)) {
+                state->depth = idx + 1;
+                state->cX = cX + 1;
+                state->weight = newWeightX;
+                bb_dfs(n, a, graph, state, bestState, recCalls);
+                state->depth = idx;
+                state->cX = cX;
+                state->weight = weight;
+            }
         }
     }
 
-    if (state->cY + 1 <= a) {
+    if (cY + 1 <= a) {
         state->partition[idx] = 1;
-        int newWeightY = state->weight + getWeightChange(state->partition, idx, graph);
-        if (newWeightY < (*bestState)->weight) {
-            State *newStateY = newState(n, state->partition, idx + 1, state->cX, state->cY + 1, newWeightY);
-            int lowerBound = newWeightY + computeLowerBound(newStateY->depth, n, newStateY->partition, graph);
-            if (lowerBound < (*bestState)->weight)
-                bb_dfs(n, a, graph, newStateY, bestState, recCalls);
-            freeState(newStateY);
+        int newWeightY = weight + getWeightChange(state->partition, idx, graph);
+        if (newWeightY < getBestWeight(bestState)) {
+            int lowerBound = newWeightY + computeLowerBound(idx + 1, n, state->partition, graph);
+            if (lowerBound < getBestWeight(bestState)) {
+                state->depth = idx + 1;
+                state->cY = cY + 1;
+                state->weight = newWeightY;
+                bb_dfs(n, a, graph, state, bestState, recCalls);
+                state->depth = idx;
+                state->cY = cY;
+                state->weight = weight;
+            }
         }
     }
 
@@ -95,15 +120,16 @@ StateArray bfs_initialstates(int n, int a, int **graph, int enoughStates) {
     while (front < rear) {
         int levelSize = rear - front;
 
-        if (levelSize >= enoughStates) {
-            StateArray result = { &queue[front], levelSize };
+        if (levelSize >= enoughStates || queue[front]->depth == n || rear + 2 * levelSize > MAX_QUEUE_SIZE) {
+            State **states = (State **)malloc(levelSize * sizeof(State *));
+            memcpy(states, &queue[front], levelSize * sizeof(State *));
+            free(queue);
+            StateArray result = { states, levelSize };
             return result;
         }
 
         for (int i = 0; i < levelSize; i++) {
             State *current = queue[front++];
-            if (current->depth == n) continue;
-
             int idx = current->depth;
 
             if (current->cX + 1 <= n - a) {
@@ -120,11 +146,12 @@ StateArray bfs_initialstates(int n, int a, int **graph, int enoughStates) {
                 queue[rear++] = newStateY;
             }
 
-            current->partition[idx] = -1;
+            freeState(current);
         }
     }
 
-    StateArray result = { queue, rear };
+    free(queue);
+    StateArray result = { NULL, 0 };
     return result;
 }
 
@@ -134,18 +161,23 @@ Solution findMinimumCut(Instance *instance, int numThreads, int enoughStates) {
     int **graph = instance->graph;
 
     State *bestState = initialBestState(n);
-    int recCalls = 0;
+    unsigned long long recCalls = 0;
     double start_time = omp_get_wtime();
 
     StateArray initialStates = bfs_initialstates(n, a, graph, enoughStates);
 
-    #pragma omp parallel for num_threads(numThreads)
+    #pragma omp parallel for num_threads(numThreads) schedule(dynamic) reduction(+:recCalls)
     for (int i = 0; i < initialStates.count; i++) {
-        bb_dfs(n, a, graph, initialStates.states[i], &bestState, &recCalls);
+        bb_dfs(n, a, graph, initialStates.states[i], bestState, &recCalls);
     }
 
     double end_time = omp_get_wtime();
     double time_taken = end_time - start_time;
+
+    for (int i = 0; i < initialStates.count; i++) {
+        freeState(initialStates.states[i]);
+    }
+    free(initialStates.states);
 
     Solution solution;
     solution.partition = bestState->partition;
@@ -153,13 +185,15 @@ Solution findMinimumCut(Instance *instance, int numThreads, int enoughStates) {
     solution.recCalls = recCalls;
     solution.time = time_taken;
 
+    free(bestState);
+
     return solution;
 }
 
 void printSolution(Solution solution, int n) {
     printf("**************************************************\n");
     printf("Minimum cut: %d\n", solution.minWeight);
-    printf("Recursive calls: %d\n", solution.recCalls);
+    printf("Recursive calls: %llu\n", solution.recCalls);
     printf("Time taken: %f\n", solution.time);
     printf("**************************************************\n");
 }
