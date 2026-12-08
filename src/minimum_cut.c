@@ -47,6 +47,7 @@ void bb_dfs(int n, int a, int **graph, State *state, State* bestState, long long
 
     if (state->depth == n) {
         if (state->weight < bestState->weight) {
+            free(bestState->partition);
             *bestState = copyState(n, *state);
         }
         return;
@@ -113,6 +114,8 @@ Solution findMinimumCut(Instance *instance) {
     clock_t end_time = clock(); // End timing execution
     double time_taken = (double)(end_time - start_time) / CLOCKS_PER_SEC;
 
+    free(state.partition);
+
     Solution solution;
     solution.partition = bestState.partition;
     solution.minWeight = bestState.weight;
@@ -126,7 +129,7 @@ Solution findMinimumCut(Instance *instance) {
 void printSolution(Solution solution, int n) {
     printf("**************************************************\n");
     printf("Minimum cut: %d\n", solution.minWeight);
-    printf("Recursive calls: %lld\n", solution.recCalls);
+    printf("Recursive calls: %llu\n", solution.recCalls);
     printf("Time taken: %f\n", solution.time);
     printf("**************************************************\n");
 }
